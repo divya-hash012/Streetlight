@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+{% block title %}Municipal Admin Dashboard | SLF{% endblock %}
+
+{% block content %}
+<style>
+  :root {
+    --mun-green: #16834b;
+    --mun-green-dark: #10663a;
+    --mun-green-soft: #eaf7ef;
+    --mun-bg: #f5faf6;
+    --mun-text: #183328;
+    --mun-muted: #6c8075;
+    --mun-border: #dcebe1;
+    --mun-shadow: 0 12px 32px rgba(20, 83, 48, .08);
+  }
+  .municipal-dashboard { color: var(--mun-text); }
+  .municipal-dashboard * { box-sizing: border-box; }
+  .municipal-head {
+    display:flex; align-items:center; justify-content:space-between; gap:22px;
+    padding:28px; margin-bottom:22px; border:1px solid var(--mun-border);
+    border-radius:22px; background:linear-gradient(115deg,#fff 0%,#f0faf3 100%);
+    box-shadow:var(--mun-shadow);
+  }
+  .municipal-kicker { color:var(--mun-green); font-size:11px; font-weight:800; letter-spacing:1.5px; }
+  .municipal-head h1 { margin:8px 0; color:#163b29; font-size:clamp(25px,4vw,36px); line-height:1.15; }
+  .municipal-head p,.muted { color:var(--mun-muted); margin:0; line-height:1.6; }
+  .municipal-actions { display:flex; align-items:center; flex-wrap:wrap; gap:9px; }
+  .municipal-actions form { margin:0; }
+  .mun-btn,.mun-primary,.mun-filter button,.manage-btn,.save-btn,.cancel-btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    border:0; border-radius:10px; padding:11px 15px; font:inherit;
+    font-size:13px; font-weight:750; text-decoration:none; cursor:pointer;
+    transition:transform .15s,background .15s,box-shadow .15s;
+  }
+  .mun-btn { color:#236341; background:#fff; border:1px solid var(--mun-border); }
+  .mun-btn:hover,.manage-btn:hover { transform:translateY(-1px); background:var(--mun-green-soft); }
+  .mun-btn.export,.mun-primary,.mun-filter button,.save-btn { color:#fff; background:var(--mun-green); }
+  .mun-btn.export:hover,.mun-primary:hover,.mun-filter button:hover,.save-btn:hover { background:var(--mun-green-dark); }
+  .mun-btn.logout { color:#a33a3a; }
+  .municipal-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:15px; margin-bottom:22px; }
+  .mun-stat { position:relative; overflow:hidden; padding:21px; background:#fff; border:1px solid var(--mun-border); border-radius:18px; box-shadow:var(--mun-shadow); }
+  .mun-stat:after { content:""; position:absolute; width:75px; height:75px; right:-24px; top:-25px; border-radius:50%; background:var(--stat-soft); }
+  .mun-stat span { display:block; color:var(--mun-muted); font-size:10px; font-weight:850; letter-spacing:1px; }
+  .mun-stat strong { display:block; margin:10px 0 4px; color:var(--stat-color); font-size:34px; line-height:1; }
+  .mun-stat small { color:var(--mun-muted); font-size:12px; }
+  .mun-stat.total { --stat-color:#187a49; --stat-soft:#e2f4e8; }
+  .mun-stat.pending { --stat-color:#b87916; --stat-soft:#fff3d9; }
+  .mun-stat.progress { --stat-color:#2877b9; --stat-soft:#e4f2ff; }
+  .mun-stat.resolved { --stat-color:#16834b; --stat-soft:#e2f4e8; }
+  .content-card { margin-bottom:22px; padding:24px; border:1px solid var(--mun-border); border-radius:20px; background:#fff; box-shadow:var(--mun-shadow); }
+  .card-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:20px; }
+  .card-heading h2 { margin:5px 0 6px; color:#193d2b; font-size:21px; }
+  .crew-count,.records-count { color:var(--mun-muted); font-size:12px; font-weight:700; }
+  .crew-create { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) auto; align-items:end; gap:13px; }
+  .crew-create label,.filter-options label { display:grid; gap:7px; color:#355744; font-size:12px; font-weight:750; }
+  .municipal-dashboard input,.municipal-dashboard select,.municipal-dashboard textarea {
+    width:100%; min-width:0; padding:11px 12px; border:1px solid #d6e6dc; border-radius:10px;
+    background:#fbfefc; color:#1c3829; font:inherit; font-size:13px; outline:none;
+  }
+  .municipal-dashboard input:focus,.municipal-dashboard select:focus,.municipal-dashboard textarea:focus {
+    border-color:#36a66b; box-shadow:0 0 0 3px rgba(35,145,82,.12);
+  }
+  .mun-primary { min-height:41px; white-space:nowrap; }
+  .mun-filter { display:flex; align-items:end; justify-content:space-between; gap:18px; margin-bottom:18px; }
+  .mun-search { display:flex; flex:1; max-width:520px; gap:8px; }
+  .mun-search input { flex:1; }
+  .filter-options { display:flex; align-items:end; gap:14px; }
+  .filter-options select { min-width:145px; }
+  .filter-options a,.mini-link { color:var(--mun-green); font-size:12px; font-weight:750; text-decoration:none; }
+  .filter-options a { padding-bottom:11px; white-space:nowrap; }
+  .mun-table-scroll { overflow-x:auto; border:1px solid var(--mun-border); border-radius:13px; }
+  .mun-table { width:100%; min-width:900px; border-collapse:collapse; text-align:left; }
+  .mun-table th { padding:13px 14px; background:#f0f8f2; color:#567263; font-size:10px; letter-spacing:.8px; white-space:nowrap; }
+  .mun-table td { padding:15px 14px; border-top:1px solid #edf3ef; color:#345343; font-size:12px; vertical-align:middle; }
+  .mun-table tbody tr:hover { background:#fbfefb; }
+  .mun-table td strong { display:block; color:#1c3d2c; font-size:12px; }
+  .mun-table td small { display:block; margin-top:5px; color:var(--mun-muted); line-height:1.4; }
+  .complaint-code { color:#167746 !important; font-weight:850; letter-spacing:.3px; }
+  .mini-link { display:inline-block; margin-top:6px; }
+  .mun-status { display:inline-flex; padding:6px 9px; border-radius:20px; font-size:10px; font-weight:850; white-space:nowrap; }
+  .mun-status.pending { color:#98610e; background:#fff2d6; }
+  .mun-status.in-progress { color:#226ca8; background:#e5f2ff; }
+  .mun-status.resolved { color:#167443; background:#e5f6eb; }
+  .manage-btn { color:#167746; background:#eaf7ef; padding:9px 12px; }
+  .empty-state { padding:45px 15px; text-align:center; color:var(--mun-muted); }
+  .empty-state div { font-size:32px; }
+  .empty-state h3 { margin:10px 0 5px; color:#244b35; }
+  .empty-state p { margin:0; font-size:13px; }
+  .mun-modal { display:none; position:fixed; z-index:9999; inset:0; align-items:center; justify-content:center; padding:18px; }
+  .mun-modal.is-open { display:flex; }
+  .mun-modal-backdrop { position:absolute; inset:0; background:rgba(10,35,22,.58); backdrop-filter:blur(3px); }
+  .mun-modal-card { position:relative; z-index:1; width:min(680px,100%); max-height:90vh; overflow:auto; border-radius:18px; background:#fff; box-shadow:0 25px 80px rgba(0,0,0,.22); }
+  .mun-modal-head { display:flex; justify-content:space-between; gap:15px; padding:20px 22px; background:#f0f8f2; border-bottom:1px solid var(--mun-border); }
+  .mun-modal-head p { margin:8px 0 0; color:var(--mun-muted); font-size:12px; }
+  .modal-close { width:34px; height:34px; border:0; border-radius:9px; background:#fff; color:#41604d; font-size:24px; cursor:pointer; }
+  .mun-modal-body { padding:22px; }
+  .citizen-detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-bottom:22px; }
+  .citizen-detail-grid div { min-width:0; padding:12px; border:1px solid var(--mun-border); border-radius:11px; background:#fbfefc; }
+  .citizen-detail-grid .full { grid-column:1/-1; }
+  .citizen-detail-grid span,.form-section-label { display:block; margin-bottom:7px; color:#648071; font-size:10px; font-weight:850; letter-spacing:.7px; }
+  .citizen-detail-grid strong,.citizen-detail-grid p { margin:0; color:#294a36; font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
+  .citizen-detail-grid a { color:var(--mun-green); font-size:13px; font-weight:750; }
+  .manage-form { display:grid; gap:11px; }
+  .status-choice { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:5px; }
+  .status-choice label { cursor:pointer; }
+  .status-choice input { position:absolute; opacity:0; width:1px; height:1px; }
+  .status-choice span { display:block; padding:9px 12px; border:1px solid var(--mun-border); border-radius:9px; color:#456653; font-size:12px; font-weight:750; }
+  .status-choice input:checked + span { color:#126a3b; border-color:#42a66e; background:#eaf7ef; }
+  .crew-hint { color:#9a6b1c; font-size:11px; }
+  .modal-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:7px; }
+  .cancel-btn { color:#53685b; background:#eef3ef; }
+  .save-btn { padding:11px 16px; }
+  body.modal-open { overflow:hidden; }
+  @media (max-width:900px) {
+    .municipal-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .crew-create { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .municipal-head { align-items:flex-start; flex-direction:column; }
+  }
+  @media (max-width:600px) {
+    .municipal-head,.content-card { padding:18px; border-radius:15px; }
+    .municipal-actions { width:100%; }
+    .municipal-actions .mun-btn { padding:10px 11px; }
+    .municipal-stats { gap:10px; }
+    .mun-stat { padding:16px; }
+    .mun-stat strong { font-size:29px; }
+    .crew-create { grid-template-columns:1fr; }
+    .card-heading,.mun-filter { align-items:stretch; flex-direction:column; }
+    .mun-search { max-width:none; }
+    .filter-options { justify-content:space-between; }
+    .citizen-detail-grid { grid-template-columns:1fr; }
+    .citizen-detail-grid .full { grid-column:auto; }
+    .mun-modal { padding:8px; }
+    .mun-modal-body { padding:15px; }
+    .modal-actions { flex-direction:column-reverse; }
+    .modal-actions button { width:100%; }
+  }
+</style>
+
+<div class="municipal-dashboard">
+  <section class="municipal-head">
+    <div>
+      <span class="municipal-kicker">MUNICIPAL OPERATIONS</span>
+      <h1>Streetlight Fault Reporting</h1>
+      <p>Review citizen reports, dispatch maintenance crews and keep every ward updated.</p>
+    </div>
+    <div class="municipal-actions">
+      <a class="mun-btn" href="{{ url_for('admin_dashboard') }}">↻ Refresh</a>
+      <a class="mun-btn export" href="{{ url_for('export_csv') }}">⇩ Export CSV</a>
+      <form method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="mun-btn logout" type="submit">⇥ Log Out</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="municipal-stats">
+    <article class="mun-stat total">
+      <span>TOTAL REGISTERED</span>
+      <strong>{{ total }}</strong>
+      <small>Across all municipal wards</small>
+    </article>
+    <article class="mun-stat pending">
+      <span>PENDING REVIEW　⚠</span>
+      <strong>{{ counts['Pending'] }}</strong>
+      <small>Awaiting technician allocation</small>
+    </article>
+    <article class="mun-stat progress">
+      <span>IN PROGRESS　◷</span>
+      <strong>{{ counts['In Progress'] }}</strong>
+      <small>Technician on-site</small>
+    </article>
+    <article class="mun-stat resolved">
+      <span>RESOLVED &amp; SAFE　✓</span>
+      <strong>{{ counts['Resolved'] }}</strong>
+      <small>Verified working correctly</small>
+    </article>
+  </section>
+
+  <section class="crew-admin content-card">
+    <div class="card-heading">
+      <div>
+        <span class="municipal-kicker">FIELD OPERATIONS</span>
+        <h2>Maintenance crew accounts</h2>
+        <p class="muted">Create a login for each electrician or maintenance crew member. Assign them to complaints below.</p>
+      </div>
+      <span class="crew-count">{{ workers|length }} crew account(s)</span>
+    </div>
+    <form class="crew-create" method="post" action="{{ url_for('add_worker') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Crew / electrician name
+        <input name="name" required maxlength="100" placeholder="e.g. Ravi Kumar">
+      </label>
+      <label>Email / login ID
+        <input type="email" name="email" required placeholder="crew@example.com">
+      </label>
+      <label>Temporary password
+        <input type="password" name="password" minlength="8" required placeholder="At least 8 characters">
+      </label>
+      <button class="mun-primary" type="submit">＋ Add Maintenance Crew</button>
+    </form>
+  </section>
+
+  <section class="municipal-records content-card">
+    <div class="card-heading">
+      <div>
+        <span class="municipal-kicker">COMPLAINT CONTROL</span>
+        <h2>All complaint records</h2>
+      </div>
+      <span class="records-count">Showing {{ complaints|length }} matching complaint records</span>
+    </div>
+
+    <form class="mun-filter" method="get" action="{{ url_for('admin_dashboard') }}">
+      <div class="mun-search">
+        <input name="q" value="{{ search }}" placeholder="⌕  Search by ID, issue, address or citizen">
+        <button type="submit">Search</button>
+      </div>
+      <div class="filter-options">
+        <label>Status
+          <select name="status" onchange="this.form.submit()">
+            <option value="">All statuses</option>
+            {% for s in statuses %}
+              <option value="{{ s }}" {% if selected_status == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <a href="{{ url_for('admin_dashboard') }}">Clear filters</a>
+      </div>
+    </form>
+
+    {% if complaints %}
+      <div class="mun-table-scroll">
+        <table class="mun-table">
+          <thead>
+            <tr>
+              <th>COMPLAINT ID</th>
+              <th>POLE LOCATION &amp; AREA</th>
+              <th>FAULT / CITIZEN</th>
+              <th>STATUS</th>
+              <th>ASSIGNED CREW</th>
+              <th>REPORTED</th>
+              <th>MANAGE</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in complaints %}
+              <tr>
+                <td><strong class="complaint-code">{{ c.tracking_code }}</strong></td>
+                <td>
+                  <strong>{{ c.title }}</strong>
+                  <small>{{ c.address }}</small>
+                  {% if c.latitude is not none and c.longitude is not none %}
+                    <a class="mini-link" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat={{ c.latitude }}&amp;mlon={{ c.longitude }}#map=18/{{ c.latitude }}/{{ c.longitude }}">View location ↗</a>
+                  {% endif %}
+                </td>
+                <td>
+                  <strong>{{ c.citizen_name }}</strong>
+                  <small>{{ c.citizen_phone or c.citizen_email }}</small>
+                  {% if c.photo_filename %}
+                    <a class="mini-link" target="_blank" rel="noopener" href="{{ url_for('uploaded_file', filename=c.photo_filename) }}">View photo ↗</a>
+                  {% endif %}
+                </td>
+                <td><span class="mun-status {{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span></td>
+                <td>{{ c.worker_name or '— Unassigned —' }}</td>
+                <td>{{ c.created_at[:10] }}</td>
+                <td><button class="manage-btn" type="button" onclick="openComplaintModal('complaint-modal-{{ c.id }}')">Manage</button></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% for c in complaints %}
+        <div class="mun-modal" id="complaint-modal-{{ c.id }}" aria-hidden="true">
+          <div class="mun-modal-backdrop" onclick="closeComplaintModal('complaint-modal-{{ c.id }}')"></div>
+          <section class="mun-modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title-{{ c.id }}">
+            <header class="mun-modal-head">
+              <div>
+                <span class="complaint-code" id="modal-title-{{ c.id }}">{{ c.tracking_code }}</span>
+                <span class="mun-status {{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span>
+                <p>Reported by {{ c.citizen_name }} on {{ c.created_at }}</p>
+              </div>
+              <button class="modal-close" type="button" aria-label="Close" onclick="closeComplaintModal('complaint-modal-{{ c.id }}')">×</button>
+            </header>
+
+            <div class="mun-modal-body">
+              <div class="citizen-detail-grid">
+                <div>
+                  <span>Citizen phone / contact</span>
+                  <strong>{{ c.citizen_phone or c.citizen_email }}</strong>
+                </div>
+                <div>
+                  <span>Location / Pole</span>
+                  <strong>{{ c.title }}</strong>
+                </div>
+                <div class="full">
+                  <span>Area / Ward address</span>
+                  <strong>{{ c.address }}</strong>
+                </div>
+                <div class="full">
+                  <span>Citizen description</span>
+                  <p>{{ c.description }}</p>
+                </div>
+                {% if c.photo_filename %}
+                  <div class="full">
+                    <span>Uploaded fault photo</span>
+                    <a target="_blank" rel="noopener" href="{{ url_for('uploaded_file', filename=c.photo_filename) }}">Open complaint photo ↗</a>
+                  </div>
+                {% endif %}
+              </div>
+
+              <form method="post" action="{{ url_for('update_complaint', complaint_id=c.id) }}" class="manage-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label class="form-section-label">UPDATE MAINTENANCE STATUS *</label>
+                <div class="status-choice">
+                  {% for s in statuses %}
+                    <label>
+                      <input type="radio" name="status" value="{{ s }}" {% if c.status == s %}checked{% endif %} required>
+                      <span>{{ s }}</span>
+                    </label>
+                  {% endfor %}
+                </div>
+
+                <label class="form-section-label" for="crew-{{ c.id }}">ASSIGN MAINTENANCE WORK (ELECTRICIAN / CREW)</label>
+                <select id="crew-{{ c.id }}" name="assigned_worker_id">
+                  <option value="">— Unassigned —</option>
+                  {% for w in workers %}
+                    <option value="{{ w.id }}" {% if c.assigned_worker_id == w.id %}selected{% endif %}>{{ w.name }} ({{ w.email }})</option>
+                  {% endfor %}
+                </select>
+                {% if not workers %}
+                  <small class="crew-hint">Add a maintenance crew account above before assigning this complaint.</small>
+                {% endif %}
+
+                <label class="form-section-label" for="note-{{ c.id }}">TECHNICIAN INSPECTION &amp; RESOLUTION NOTES</label>
+                <textarea id="note-{{ c.id }}" name="admin_note" rows="3" maxlength="1000" placeholder="e.g. Crew dispatched with replacement bulb.">{{ c.admin_note }}</textarea>
+
+                <div class="modal-actions">
+                  <button class="cancel-btn" type="button" onclick="closeComplaintModal('complaint-modal-{{ c.id }}')">Cancel</button>
+                  <button class="save-btn" type="submit">✓　Save &amp; Sync with SQLite</button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <div>📋</div>
+        <h3>No matching complaints</h3>
+        <p>New citizen reports will appear here.</p>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+<script>
+  function openComplaintModal(id) {
+    const modal = document.getElementById(id);
+    if (modal) {
+      modal.classList.add('is-open');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-open');
+    }
+  }
+
+  function closeComplaintModal(id) {
+    const modal = document.getElementById(id);
+    if (modal) {
+      modal.classList.remove('is-open');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+    if (!document.querySelector('.mun-modal.is-open')) {
+      document.body.classList.remove('modal-open');
+    }
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      document.querySelectorAll('.mun-modal.is-open').forEach(function (modal) {
+        closeComplaintModal(modal.id);
+      });
+    }
+  });
+</script>
+{% endblock %}

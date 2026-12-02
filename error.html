@@ -1,0 +1,1 @@
+{% extends "base.html" %}{% block title %}{{ code }} | SLF{% endblock %}{% block content %}<div class="empty-state error-state"><div>⚠️</div><h1>{{ code }}</h1><h3>{{ message }}</h3><a class="btn primary" href="{{ url_for('index') }}">Back to home</a></div>{% endblock %}
